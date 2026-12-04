@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   SISTEMA VISUAL VIBRANTE E ACOLHEDOR — ONG CAINE
+   Inspirado nas 4 cores do quebra-cabeça do autismo (Azul, Amarelo,
+   Vermelho Coral e Verde/Azul Claro) sobre base limpa e legível WCAG AA.
+   ========================================================================== */
+
+@layer base {
+  :root {
+    --font-display: 'Fraunces', Georgia, serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  html.dark {
+    background-color: #070b14;
+    color: #f8fafc;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  html.dark p,
+  html.dark li,
+  html.dark dd {
+    letter-spacing: 0.005em;
+  }
+
+  .font-mono-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 3px solid #2563eb;
+    outline-offset: 2px;
+  }
+
+  .dark :focus-visible {
+    outline-color: #60a5fa;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  left: 1rem;
+  top: 1rem;
+}
+
+/* Capitular vibrante em azul cobalto para a história da fundação */
+.caine-dropcap::first-letter {
+  font-family: var(--font-display);
+  font-size: 3.4rem;
+  line-height: 0.86;
+  font-weight: 600;
+  float: left;
+  margin-right: 0.75rem;
+  margin-top: 0.25rem;
+  color: #2563eb;
+}
+
+.dark .caine-dropcap::first-letter {
+  color: #60a5fa;
+}
+
+/* Faixa contínua nas 4 cores do quebra-cabeça da inclusão */
+.caine-puzzle-ribbon {
+  background: linear-gradient(
+    90deg,
+    #2563eb 0%,
+    #0d9488 33%,
+    #f59e0b 67%,
+    #e11d48 100%
+  );
+}
+
+/* Fundo luminoso colorido para o palco principal do Hero */
+.caine-puzzle-backdrop {
+  background-color: #f8fafc;
+  background-image:
+    radial-gradient(at 8% 12%, rgba(37, 99, 235, 0.14) 0px, transparent 48%),
+    radial-gradient(at 92% 10%, rgba(245, 158, 11, 0.16) 0px, transparent 44%),
+    radial-gradient(at 78% 88%, rgba(225, 29, 72, 0.12) 0px, transparent 46%),
+    radial-gradient(at 18% 88%, rgba(13, 148, 136, 0.13) 0px, transparent 48%);
+}
+
+html.dark .caine-puzzle-backdrop {
+  background-color: #070b14;
+  background-image:
+    radial-gradient(at 10% 15%, rgba(37, 99, 235, 0.22) 0px, transparent 50%),
+    radial-gradient(at 90% 12%, rgba(245, 158, 11, 0.14) 0px, transparent 45%),
+    radial-gradient(at 80% 88%, rgba(225, 29, 72, 0.16) 0px, transparent 46%),
+    radial-gradient(at 16% 86%, rgba(13, 148, 136, 0.18) 0px, transparent 50%);
+}

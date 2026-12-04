@@ -1,0 +1,8 @@
+{
+  "name": "ONG CAINE — Centro de Apoio e Integração de Portadores de Necessidades Especiais",
+  "description": "Plataforma institucional acessível e multi-idioma da ONG CAINE com doações via Pix, transparência financeira, projetos inclusivos e painel administrativo protegido.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

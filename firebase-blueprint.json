@@ -1,0 +1,170 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "Social, sports, or community inclusion project managed by ONG CAINE.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 2000 },
+        "objective": { "type": "string", "minLength": 4, "maxLength": 600 },
+        "category": {
+          "type": "string",
+          "enum": ["esporte_inclusivo", "neurodiversidade", "comunitario", "saude", "educacao"]
+        },
+        "schedule": { "type": "string", "maxLength": 200 },
+        "image": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "objective", "category", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Publication": {
+      "title": "Publication",
+      "description": "Institutional announcement, event notice, or transparency report published by ONG CAINE.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "content": { "type": "string", "minLength": 10, "maxLength": 5000 },
+        "category": { "type": "string", "enum": ["comunicado", "evento", "relatorio", "campanha"] },
+        "image": { "type": "string", "maxLength": 500 },
+        "published": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "content", "category", "published", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Pix financial donation record with masked PII and server-verified payment status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "donorName": { "type": "string", "maxLength": 120 },
+        "cpfMasked": { "type": "string", "minLength": 6, "maxLength": 20 },
+        "cpfHash": { "type": "string", "minLength": 16, "maxLength": 128 },
+        "amountCents": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["stripe_pix", "static_pix"] },
+        "paymentStatus": { "type": "string", "enum": ["pending", "succeeded", "failed", "expired"] },
+        "transactionId": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "brCode": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "confirmedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "cpfMasked", "cpfHash", "amountCents", "paymentMethod", "paymentStatus", "transactionId", "createdAt", "updatedAt"]
+    },
+    "TransparencyLedgerEntry": {
+      "title": "TransparencyLedgerEntry",
+      "description": "Public anonymized ledger entry of a confirmed Pix donation without personal donor data.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amountCents": { "type": "integer" },
+        "paymentMethod": { "type": "string", "enum": ["stripe_pix", "static_pix"] },
+        "confirmedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "amountCents", "paymentMethod", "confirmedAt", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Visitor contact or food-donation message with explicit LGPD consent.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 8, "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "enum": ["alimentos", "voluntariado", "duvidas"] },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "consent": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["new", "in_progress", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "phone", "category", "message", "consent", "status", "createdAt", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Team or member account profile with non-self-escalating role.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin", "editor", "member"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized ONG CAINE administrator registry entry.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "role": { "type": "string", "enum": ["admin"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "active", "createdAt"]
+    },
+    "SystemState": {
+      "title": "SystemState",
+      "description": "Public institutional parameters and aggregated transparency totals.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "totalAmountCents": { "type": "integer" },
+        "confirmedCount": { "type": "integer" },
+        "destinationNotes": { "type": "string", "maxLength": 1000 },
+        "pixProviderLabel": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Publicly readable when published; full CRUD restricted to authorized admins."
+    },
+    "/publications/{publicationId}": {
+      "schema": { "$ref": "#/entities/Publication" },
+      "description": "Institutional posts readable publicly when published; admin CRUD."
+    },
+    "/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/Donation" },
+      "description": "Pix donations; visitors may only create pending entries without PII exposure; reads and confirmations restricted to admins."
+    },
+    "/transparency_ledger/{donationId}": {
+      "schema": { "$ref": "#/entities/TransparencyLedgerEntry" },
+      "description": "Anonymized confirmed donations readable by everyone on the Transparency page."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact and food-donation messages with LGPD consent; create-only for visitors, read/manage for admins."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User profiles isolated by UID or admin role."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Trusted administrator lookup collection."
+    },
+    "/system_state/{stateId}": {
+      "schema": { "$ref": "#/entities/SystemState" },
+      "description": "Public institutional config and transparency totals; write restricted to admins."
+    }
+  }
+}

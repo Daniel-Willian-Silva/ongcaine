@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /#/equipe
+
+Sitemap: https://ongcaine.vercel.app/sitemap.xml
