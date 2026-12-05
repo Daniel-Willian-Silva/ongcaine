@@ -69,7 +69,10 @@ export interface VerifiedFirebaseUser {
 
 // Retorna o conjunto de e-mails autorizados pela equipe administrativa da ONG CAINE
 export function getAuthorizedAdminEmails(): Set<string> {
-  const emails = new Set<string>(['future.tecnolog@gmail.com']);
+  const emails = new Set<string>([
+    'danielwilliandasilva@gmail.com',
+    'g.caricchio.si@gmail.com',
+  ]);
   if (process.env.ADMIN_EMAILS) {
     for (const email of process.env.ADMIN_EMAILS.split(',')) {
       const cleaned = email.trim().toLowerCase();

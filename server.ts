@@ -6,6 +6,11 @@ import dotenv from 'dotenv';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import Stripe from 'stripe';
 import {
+  getAsaasPaymentStatus,
+  mapAsaasPaymentStatus,
+  verifyAsaasWebhookToken,
+} from './src/server/asaas.ts';
+import {
   getAuthorizedAdminEmails,
   verifyFirebaseIdToken,
 } from './src/server/firebaseAuth.ts';
@@ -39,12 +44,12 @@ interface RequestWithRawBody extends Request {
 // Cache em memória para idempotência de cobranças Pix e deduplicação de webhooks
 const idempotencyCache = new Map<string, { expiresAt: number; payload: unknown }>();
 const processedWebhookEvents = new Set<string>();
-const stripeDonationRecords = new Map<
+const donationRecords = new Map<
   string,
   {
     donationId: string;
     transactionId: string;
-    paymentMethod: 'stripe_pix' | 'static_pix';
+    paymentMethod: 'asaas_pix' | 'stripe_pix' | 'static_pix';
     paymentStatus: 'pending' | 'succeeded' | 'failed' | 'expired';
     updatedAt: string;
   }
@@ -113,7 +118,6 @@ export function createApiApp() {
         facebook: 'https://www.facebook.com/ongcaineoficial',
         linktree: 'https://linktr.ee/ONGCAINE',
       },
-      referenceUrl: 'https://ongcaine.vercel.app/',
       ...pixStatus,
     });
   });
@@ -142,7 +146,7 @@ export function createApiApp() {
       if (!Number.isInteger(amountCents) || amountCents < MIN_DONATION_CENTS || amountCents > MAX_DONATION_CENTS) {
         res.status(422).json({
           error: 'INVALID_AMOUNT',
-          message: 'Amount must be between R$ 1,00 and R$ 100.000,00.',
+          message: 'Amount must be between R$ 5,00 and R$ 100.000,00.',
         });
         return;
       }
@@ -168,6 +172,8 @@ export function createApiApp() {
       const charge = await createPixCharge({
         donationId,
         amountCents,
+        cpf: rawCpf,
+        donorName,
         cpfHash,
         idempotencyKey: idempotencyKey || undefined,
       });
@@ -179,7 +185,7 @@ export function createApiApp() {
         ...(donorName ? { donorName } : {}),
       };
 
-      stripeDonationRecords.set(donationId, {
+      donationRecords.set(donationId, {
         donationId,
         transactionId: charge.transactionId,
         paymentMethod: charge.paymentMethod,
@@ -200,7 +206,7 @@ export function createApiApp() {
       if (errCode === 'PIX_PROVIDER_NOT_CONFIGURED') {
         res.status(503).json({
           error: 'PIX_PROVIDER_NOT_CONFIGURED',
-          message: 'Configure PIX_KEY or STRIPE_SECRET_KEY in server environment secrets.',
+          message: 'Configure ASAAS_API_KEY, PIX_KEY or STRIPE_SECRET_KEY in server environment secrets.',
         });
         return;
       }
@@ -216,13 +222,23 @@ export function createApiApp() {
       return;
     }
 
-    const record = stripeDonationRecords.get(id);
+    const record = donationRecords.get(id);
     if (!record) {
       res.status(404).json({ error: 'DONATION_NOT_FOUND' });
       return;
     }
 
-    if (record.paymentMethod === 'stripe_pix' && record.paymentStatus === 'pending' && process.env.STRIPE_SECRET_KEY) {
+    if (record.paymentMethod === 'asaas_pix' && record.paymentStatus === 'pending' && process.env.ASAAS_API_KEY) {
+      try {
+        const nextStatus = await getAsaasPaymentStatus(record.transactionId);
+        if (nextStatus !== record.paymentStatus) {
+          record.paymentStatus = nextStatus;
+          record.updatedAt = new Date().toISOString();
+        }
+      } catch {
+        // Keep last verified state without exposing error internals
+      }
+    } else if (record.paymentMethod === 'stripe_pix' && record.paymentStatus === 'pending' && process.env.STRIPE_SECRET_KEY) {
       try {
         const stripe = new Stripe(process.env.STRIPE_SECRET_KEY.trim());
         const intent = await stripe.paymentIntents.retrieve(record.transactionId);
@@ -239,6 +255,66 @@ export function createApiApp() {
     }
 
     res.json(record);
+  });
+
+  // Recebe notificações de cobrança Pix do Asaas verificando o cabeçalho asaas-access-token
+  app.post('/api/v1/webhooks/asaas', (req: Request, res: Response) => {
+    const expectedToken = process.env.ASAAS_WEBHOOK_TOKEN?.trim();
+    if (!expectedToken) {
+      res.status(503).json({ error: 'ASAAS_WEBHOOK_NOT_CONFIGURED' });
+      return;
+    }
+
+    const receivedToken = req.header('asaas-access-token');
+    if (!verifyAsaasWebhookToken(receivedToken)) {
+      res.status(401).json({ error: 'INVALID_ASAAS_WEBHOOK_TOKEN' });
+      return;
+    }
+
+    const body = req.body as {
+      id?: unknown;
+      event?: unknown;
+      payment?: {
+        id?: unknown;
+        status?: unknown;
+        externalReference?: unknown;
+      };
+    };
+
+    const eventName = typeof body.event === 'string' ? body.event : '';
+    const paymentId = typeof body.payment?.id === 'string' ? body.payment.id : '';
+    const eventKey = typeof body.id === 'string' ? body.id : `${eventName}:${paymentId}`;
+
+    if (eventKey && processedWebhookEvents.has(eventKey)) {
+      res.json({ received: true, deduplicated: true });
+      return;
+    }
+    if (eventKey) {
+      processedWebhookEvents.add(eventKey);
+    }
+
+    const externalRef =
+      typeof body.payment?.externalReference === 'string' ? body.payment.externalReference : '';
+    const matchedRecord =
+      (externalRef && donationRecords.get(externalRef)) ||
+      Array.from(donationRecords.values()).find((r) => r.transactionId === paymentId);
+
+    if (matchedRecord) {
+      const paymentStatus = typeof body.payment?.status === 'string' ? body.payment.status : '';
+      const mapped = mapAsaasPaymentStatus(paymentStatus);
+      if (mapped !== 'pending') {
+        matchedRecord.paymentStatus = mapped;
+        matchedRecord.updatedAt = new Date().toISOString();
+      } else if (eventName === 'PAYMENT_RECEIVED' || eventName === 'PAYMENT_CONFIRMED') {
+        matchedRecord.paymentStatus = 'succeeded';
+        matchedRecord.updatedAt = new Date().toISOString();
+      } else if (eventName === 'PAYMENT_OVERDUE' || eventName === 'PAYMENT_DELETED') {
+        matchedRecord.paymentStatus = 'expired';
+        matchedRecord.updatedAt = new Date().toISOString();
+      }
+    }
+
+    res.json({ received: true });
   });
 
   // Recebe notificações do Stripe e confirma o pagamento apenas após validar a assinatura
@@ -270,8 +346,8 @@ export function createApiApp() {
 
       const paymentIntent = event.data.object as Stripe.PaymentIntent;
       const donationId = paymentIntent.metadata?.donationId;
-      if (donationId && stripeDonationRecords.has(donationId)) {
-        const current = stripeDonationRecords.get(donationId)!;
+      if (donationId && donationRecords.has(donationId)) {
+        const current = donationRecords.get(donationId)!;
         if (event.type === 'payment_intent.succeeded') {
           current.paymentStatus = 'succeeded';
           current.updatedAt = new Date().toISOString();

@@ -289,6 +289,26 @@ export function ContactPage({ initialCategory }: ContactPageProps) {
                   </select>
                 </div>
 
+                {category === 'alimentos' && (
+                  <div className="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 p-4 space-y-2">
+                    <p className="text-sm font-semibold text-amber-950 dark:text-amber-100">
+                      {t.contact.foodRedirectTitle}
+                    </p>
+                    <p className="text-xs sm:text-sm text-amber-900 dark:text-amber-200 leading-relaxed">
+                      {t.contact.foodRedirectBody}
+                    </p>
+                    <a
+                      href={OFFICIAL_CHANNELS.instagram}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-rose-700 dark:text-rose-300 underline underline-offset-4"
+                    >
+                      <span>{t.contact.foodRedirectCta}</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  </div>
+                )}
+
                 <div>
                   <label
                     htmlFor="contact-message"

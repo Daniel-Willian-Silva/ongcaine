@@ -33,7 +33,8 @@ service cloud.firestore {
     }
 
     function isBootstrappedAdmin() {
-      return isVerifiedUser() && request.auth.token.email == 'future.tecnolog@gmail.com';
+      return isVerifiedUser()
+        && request.auth.token.email in ['danielwilliandasilva@gmail.com', 'g.caricchio.si@gmail.com'];
     }
 
     function isAdmin() {
@@ -81,8 +82,8 @@ service cloud.firestore {
         && (!('donorName' in data) || (data.donorName is string && data.donorName.size() <= 120))
         && data.cpfMasked is string && data.cpfMasked.size() >= 6 && data.cpfMasked.size() <= 20
         && data.cpfHash is string && data.cpfHash.size() >= 16 && data.cpfHash.size() <= 128
-        && data.amountCents is int && data.amountCents >= 100 && data.amountCents <= 10000000
-        && data.paymentMethod in ['stripe_pix', 'static_pix']
+        && data.amountCents is int && data.amountCents >= 500 && data.amountCents <= 10000000
+        && data.paymentMethod in ['asaas_pix', 'stripe_pix', 'static_pix']
         && data.paymentStatus in ['pending', 'succeeded', 'failed', 'expired']
         && data.transactionId is string && data.transactionId.size() >= 4 && data.transactionId.size() <= 160
         && (!('brCode' in data) || (data.brCode is string && data.brCode.size() <= 512))
@@ -96,7 +97,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['id', 'amountCents', 'paymentMethod', 'confirmedAt', 'createdAt'])
         && isValidId(data.id)
         && data.amountCents is int && data.amountCents >= 100 && data.amountCents <= 10000000
-        && data.paymentMethod in ['stripe_pix', 'static_pix']
+        && data.paymentMethod in ['asaas_pix', 'stripe_pix', 'static_pix']
         && data.confirmedAt is timestamp
         && data.createdAt is timestamp;
     }
@@ -151,7 +152,7 @@ service cloud.firestore {
 
     match /projects/{projectId} {
       allow get: if isValidId(projectId) && (existing().status == 'published' || isAdmin());
-      allow list: if resource.data.status == 'published' || isBootstrappedAdmin();
+      allow list: if resource.data.status == 'published' || isAdmin();
       allow create: if isValidId(projectId)
         && isAdmin()
         && isValidProject(incoming())
@@ -175,7 +176,7 @@ service cloud.firestore {
 
     match /publications/{publicationId} {
       allow get: if isValidId(publicationId) && (existing().published == true || isAdmin());
-      allow list: if resource.data.published == true || isBootstrappedAdmin();
+      allow list: if resource.data.published == true || isAdmin();
       allow create: if isValidId(publicationId)
         && isAdmin()
         && isValidPublication(incoming())
@@ -199,7 +200,7 @@ service cloud.firestore {
 
     match /donations/{donationId} {
       allow get: if isValidId(donationId) && isAdmin();
-      allow list: if isBootstrappedAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(donationId)
         && isValidDonation(incoming())
         && incoming().id == donationId
@@ -243,7 +244,7 @@ service cloud.firestore {
 
     match /contact_messages/{messageId} {
       allow get: if isValidId(messageId) && isAdmin();
-      allow list: if isBootstrappedAdmin();
+      allow list: if isAdmin();
       allow create: if isValidId(messageId)
         && isValidContactMessage(incoming())
         && incoming().id == messageId

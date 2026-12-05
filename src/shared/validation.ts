@@ -4,7 +4,7 @@
  */
 
 export const MAX_DONATION_CENTS = 10_000_000; // Limite máximo: R$ 100.000,00
-export const MIN_DONATION_CENTS = 100; // Limite mínimo: R$ 1,00
+export const MIN_DONATION_CENTS = 500; // Limite mínimo: R$ 5,00
 
 export function normalizeDigits(value: string): string {
   return value.replace(/\D/g, '');

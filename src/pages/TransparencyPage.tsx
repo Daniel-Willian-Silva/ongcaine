@@ -170,9 +170,11 @@ export function TransparencyPage() {
                         {entry.confirmedAt.toLocaleString(language)}
                       </td>
                       <td className="py-3.5 px-4 text-slate-800 dark:text-slate-200">
-                        {entry.paymentMethod === 'stripe_pix'
-                          ? t.transparency.methodStripePix
-                          : t.transparency.methodStaticPix}
+                        {entry.paymentMethod === 'asaas_pix'
+                          ? 'Pix (Asaas)'
+                          : entry.paymentMethod === 'stripe_pix'
+                            ? t.transparency.methodStripePix
+                            : t.transparency.methodStaticPix}
                       </td>
                       <td className="py-3.5 px-4 font-mono-tabular font-semibold text-right text-slate-950 dark:text-white">
                         {formatBrlFromCents(entry.amountCents, language)}

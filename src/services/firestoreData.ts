@@ -54,10 +54,12 @@ export interface PublicationItem {
   updatedAt?: Date;
 }
 
+export type PixPaymentMethod = 'asaas_pix' | 'stripe_pix' | 'static_pix';
+
 export interface TransparencyLedgerItem {
   id: string;
   amountCents: number;
-  paymentMethod: 'stripe_pix' | 'static_pix';
+  paymentMethod: PixPaymentMethod;
   confirmedAt: Date;
   createdAt: Date;
 }
@@ -68,7 +70,7 @@ export interface DonationAdminItem {
   cpfMasked: string;
   cpfHash: string;
   amountCents: number;
-  paymentMethod: 'stripe_pix' | 'static_pix';
+  paymentMethod: PixPaymentMethod;
   paymentStatus: 'pending' | 'succeeded' | 'failed' | 'expired';
   transactionId: string;
   createdAt?: Date;
@@ -93,6 +95,24 @@ export interface InstitutionalSettings {
   destinationNotes?: string;
   pixProviderLabel?: string;
   updatedAt?: Date;
+}
+
+export interface TeamUserAccount {
+  id: string;
+  name: string;
+  email: string;
+  role: 'admin' | 'editor' | 'member';
+  active: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
+export interface AdminMemberItem {
+  uid: string;
+  email: string;
+  role: 'admin';
+  active: boolean;
+  createdAt?: Date;
 }
 
 function toDateValue(value: unknown): Date | undefined {
@@ -347,7 +367,7 @@ export async function createPendingDonationRecord(input: {
   cpfMasked: string;
   cpfHash: string;
   amountCents: number;
-  paymentMethod: 'stripe_pix' | 'static_pix';
+  paymentMethod: PixPaymentMethod;
   transactionId: string;
   brCode?: string;
 }): Promise<void> {
@@ -385,7 +405,7 @@ export async function fetchAllDonationsAdmin(): Promise<DonationAdminItem[]> {
           cpfMasked: String(data.cpfMasked || '***.***.***-**'),
           cpfHash: String(data.cpfHash || ''),
           amountCents: Number(data.amountCents || 0),
-          paymentMethod: (data.paymentMethod as 'stripe_pix' | 'static_pix') || 'static_pix',
+          paymentMethod: (data.paymentMethod as PixPaymentMethod) || 'static_pix',
           paymentStatus: (data.paymentStatus as DonationAdminItem['paymentStatus']) || 'pending',
           transactionId: String(data.transactionId || ''),
           createdAt: toDateValue(data.createdAt),
@@ -447,7 +467,7 @@ export async function fetchTransparencyLedger(): Promise<{
         return {
           id: d.id,
           amountCents: Number(data.amountCents || 0),
-          paymentMethod: (data.paymentMethod as 'stripe_pix' | 'static_pix') || 'static_pix',
+          paymentMethod: (data.paymentMethod as PixPaymentMethod) || 'static_pix',
           confirmedAt: toDateValue(data.confirmedAt) || new Date(),
           createdAt: toDateValue(data.createdAt) || new Date(),
         };
@@ -578,6 +598,119 @@ export async function saveInstitutionalSettingsAdmin(destinationNotes: string): 
       await updateDoc(ref, payload);
     } else {
       await setDoc(ref, payload);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// Registra ou atualiza o perfil do membro autenticado na coleção `users`
+export async function upsertUserProfile(input: {
+  uid: string;
+  email: string;
+  name?: string | null;
+}): Promise<void> {
+  if (!isValidDocId(input.uid)) return;
+  const path = `users/${input.uid}`;
+  const cleanName = sanitizeText(input.name || input.email.split('@')[0] || 'Equipe CAINE', 120);
+  const cleanEmail = sanitizeText(input.email.toLowerCase(), 160);
+  if (cleanName.length < 2 || cleanEmail.length < 5) return;
+
+  try {
+    const ref = doc(db, 'users', input.uid);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        id: input.uid,
+        name: cleanName,
+        email: cleanEmail,
+        role: 'member',
+        active: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const currentName = String(snap.data().name || '');
+      if (currentName !== cleanName) {
+        await updateDoc(ref, {
+          name: cleanName,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+// Lista membros cadastrados e administradores ativos para gestão da equipe
+export async function fetchTeamMembersAdmin(): Promise<{
+  users: TeamUserAccount[];
+  admins: AdminMemberItem[];
+}> {
+  try {
+    const [usersSnap, adminsSnap] = await Promise.all([
+      getDocs(collection(db, 'users')),
+      getDocs(collection(db, 'admins')),
+    ]);
+
+    const users: TeamUserAccount[] = usersSnap.docs.map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        name: String(data.name || ''),
+        email: String(data.email || ''),
+        role: (data.role as TeamUserAccount['role']) || 'member',
+        active: Boolean(data.active),
+        createdAt: toDateValue(data.createdAt),
+        updatedAt: toDateValue(data.updatedAt),
+      };
+    });
+
+    const admins: AdminMemberItem[] = adminsSnap.docs.map((d) => {
+      const data = d.data();
+      return {
+        uid: String(data.uid || d.id),
+        email: String(data.email || ''),
+        role: 'admin',
+        active: Boolean(data.active),
+        createdAt: toDateValue(data.createdAt),
+      };
+    });
+
+    return { users, admins };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'admins');
+  }
+}
+
+// Concede ou revoga acesso administrativo no documento `admins/{uid}`
+export async function setAdminMemberStatusAdmin(input: {
+  uid: string;
+  email: string;
+  active: boolean;
+}): Promise<void> {
+  if (!isValidDocId(input.uid)) throw new Error('Invalid user UID');
+  const cleanEmail = sanitizeText(input.email.toLowerCase(), 160);
+  if (cleanEmail.length < 5) throw new Error('Invalid email');
+  const path = `admins/${input.uid}`;
+
+  try {
+    const ref = doc(db, 'admins', input.uid);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, {
+        email: cleanEmail,
+        active: Boolean(input.active),
+      });
+    } else {
+      await setDoc(ref, {
+        uid: input.uid,
+        email: cleanEmail,
+        role: 'admin',
+        active: Boolean(input.active),
+        createdAt: serverTimestamp(),
+      });
     }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

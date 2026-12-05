@@ -1,4 +1,14 @@
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import {
   CheckCircle2,
@@ -7,12 +17,14 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
+  MailCheck,
   MessageSquare,
   Plus,
   QrCode,
   Settings,
   ShieldAlert,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -30,19 +42,24 @@ import {
   fetchAllProjectsAdmin,
   fetchAllPublicationsAdmin,
   fetchInstitutionalSettings,
+  fetchTeamMembersAdmin,
   saveInstitutionalSettingsAdmin,
   saveProjectAdmin,
   savePublicationAdmin,
+  setAdminMemberStatusAdmin,
   updateContactMessageStatusAdmin,
+  upsertUserProfile,
+  type AdminMemberItem,
   type ContactMessageItem,
   type DonationAdminItem,
   type ProjectCategory,
   type ProjectItem,
   type PublicationItem,
+  type TeamUserAccount,
 } from '../services/firestoreData';
 import { formatBrlFromCents } from '../shared/validation';
 
-type AdminTab = 'overview' | 'messages' | 'donations' | 'projects' | 'publications' | 'settings';
+type AdminTab = 'overview' | 'messages' | 'donations' | 'projects' | 'publications' | 'team' | 'settings';
 
 /**
  * Painel Administrativo protegido da ONG CAINE.
@@ -56,8 +73,14 @@ export function AdminPage() {
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [isAuthorized, setIsAuthorized] = useState(false);
+  const [isBootstrapped, setIsBootstrapped] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [dataLoading, setDataLoading] = useState(false);
@@ -67,6 +90,10 @@ export function AdminPage() {
   const [donations, setDonations] = useState<DonationAdminItem[]>([]);
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [publications, setPublications] = useState<PublicationItem[]>([]);
+  const [teamUsers, setTeamUsers] = useState<TeamUserAccount[]>([]);
+  const [teamAdmins, setTeamAdmins] = useState<AdminMemberItem[]>([]);
+  const [manualAdminUid, setManualAdminUid] = useState('');
+  const [manualAdminEmail, setManualAdminEmail] = useState('');
   const [destinationNotes, setDestinationNotes] = useState('');
   const [settingsSaved, setSettingsSaved] = useState(false);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -77,7 +104,7 @@ export function AdminPage() {
   // Publication form state
   const [editingPub, setEditingPub] = useState<Partial<PublicationItem> | null>(null);
 
-  const loadDashboardData = useCallback(async () => {
+  const loadDashboardData = useCallback(async (includeTeam = false) => {
     setDataLoading(true);
     setActionError('');
     try {
@@ -93,6 +120,15 @@ export function AdminPage() {
       setProjects(projs);
       setPublications(pubs);
       setDestinationNotes(settings?.destinationNotes || '');
+      if (includeTeam) {
+        try {
+          const team = await fetchTeamMembersAdmin();
+          setTeamUsers(team.users);
+          setTeamAdmins(team.admins);
+        } catch {
+          // Non-bootstrapped admins cannot list users/admins collections
+        }
+      }
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to load admin data.');
     } finally {
@@ -100,37 +136,63 @@ export function AdminPage() {
     }
   }, []);
 
+  const verifyCurrentSession = useCallback(
+    async (currentUser: User) => {
+      if (!currentUser.emailVerified) {
+        setIsAuthorized(false);
+        setIsBootstrapped(false);
+        return;
+      }
+
+      if (currentUser.email) {
+        upsertUserProfile({
+          uid: currentUser.uid,
+          email: currentUser.email,
+          name: currentUser.displayName,
+        }).catch(() => {
+          // Non-blocking profile sync
+        });
+      }
+
+      const idToken = await currentUser.getIdToken();
+      const serverCheck = await verifyAdminSessionApi(idToken);
+      let adminDocActive = false;
+
+      if (!serverCheck.isAllowlistedAdmin) {
+        try {
+          const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
+          adminDocActive = adminSnap.exists() && adminSnap.data()?.active === true;
+        } catch {
+          adminDocActive = false;
+        }
+      }
+
+      const authorized = serverCheck.verified && (serverCheck.isAllowlistedAdmin || adminDocActive);
+      setIsBootstrapped(serverCheck.isAllowlistedAdmin);
+      setIsAuthorized(authorized);
+      if (authorized) {
+        await loadDashboardData(serverCheck.isAllowlistedAdmin);
+      }
+    },
+    [loadDashboardData],
+  );
+
   // Monitora sessão Firebase Auth e valida se o usuário possui acesso administrativo
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (!currentUser) {
         setIsAuthorized(false);
+        setIsBootstrapped(false);
         setAuthLoading(false);
         return;
       }
 
       try {
-        const idToken = await currentUser.getIdToken();
-        const serverCheck = await verifyAdminSessionApi(idToken);
-        let adminDocActive = false;
-
-        if (!serverCheck.isAllowlistedAdmin) {
-          try {
-            const adminSnap = await getDoc(doc(db, 'admins', currentUser.uid));
-            adminDocActive = adminSnap.exists() && adminSnap.data()?.active === true;
-          } catch {
-            adminDocActive = false;
-          }
-        }
-
-        const authorized = serverCheck.verified && (serverCheck.isAllowlistedAdmin || adminDocActive);
-        setIsAuthorized(authorized);
-        if (authorized) {
-          await loadDashboardData();
-        }
+        await verifyCurrentSession(currentUser);
       } catch (err) {
         setIsAuthorized(false);
+        setIsBootstrapped(false);
         setAuthError(
           err instanceof Error
             ? `Não foi possível validar a sessão administrativa no servidor: ${err.message}`
@@ -142,30 +204,114 @@ export function AdminPage() {
     });
 
     return () => unsubscribe();
-  }, [loadDashboardData]);
+  }, [verifyCurrentSession]);
+
+  const mapFirebaseAuthError = (err: unknown): string => {
+    const code =
+      err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    if (code === 'auth/unauthorized-domain') {
+      return `Domínio "${host}" ainda não está liberado no projeto Firebase "${firebaseConfig.projectId}" (domínio padrão: ${firebaseConfig.authDomain}, nº ${firebaseConfig.messagingSenderId}). Confirme no Console do Firebase se você está dentro do projeto "${firebaseConfig.projectId}" e adicione "${host}" em Authentication → Settings → Authorized domains.`;
+    }
+    if (code === 'auth/operation-not-allowed') {
+      return `O login por e-mail e senha ainda não foi ativado no projeto Firebase "${firebaseConfig.projectId}". Ative em Authentication → Sign-in method → E-mail/senha.`;
+    }
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+      return 'E-mail ou senha incorretos. Verifique os dados ou use "Esqueci minha senha".';
+    }
+    if (code === 'auth/email-already-in-use') {
+      return 'Este e-mail já possui uma conta cadastrada. Tente entrar com sua senha ou redefina a senha.';
+    }
+    if (code === 'auth/weak-password') {
+      return 'A senha deve ter pelo menos 6 caracteres.';
+    }
+    if (code === 'auth/invalid-email') {
+      return 'Informe um endereço de e-mail válido.';
+    }
+    if (code === 'auth/too-many-requests') {
+      return 'Muitas tentativas seguidas. Aguarde alguns instantes antes de tentar novamente.';
+    }
+    if (code === 'auth/popup-blocked') {
+      return 'O navegador bloqueou a janela de login do Google. Permita pop-ups para este endereço e tente novamente.';
+    }
+    if (code === 'auth/popup-closed-by-user') {
+      return 'A janela de login foi fechada antes da conclusão.';
+    }
+    return err instanceof Error ? err.message : 'Sign-in failed';
+  };
 
   const handleGoogleSignIn = async () => {
     setAuthError('');
+    setAuthNotice('');
     setSigningIn(true);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err ? String((err as { code?: unknown }).code) : '';
-      const host = typeof window !== 'undefined' ? window.location.hostname : '';
-      if (code === 'auth/unauthorized-domain') {
-        setAuthError(
-          `Domínio "${host}" ainda não está liberado no projeto Firebase "${firebaseConfig.projectId}" (nº ${firebaseConfig.messagingSenderId}). Confirme se você adicionou "${host}" exatamente nesse projeto (sem https://) em Authentication → Settings → Authorized domains.`,
-        );
-      } else if (code === 'auth/popup-blocked') {
-        setAuthError(
-          'O navegador bloqueou a janela de login do Google. Permita pop-ups para este endereço e tente novamente.',
-        );
-      } else if (code === 'auth/popup-closed-by-user') {
-        setAuthError('A janela de login foi fechada antes da conclusão.');
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleEmailPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail || !passwordInput) {
+      setAuthError('Informe seu e-mail e sua senha.');
+      return;
+    }
+
+    setSigningIn(true);
+    try {
+      if (authMode === 'signup') {
+        const cred = await createUserWithEmailAndPassword(auth, cleanEmail, passwordInput);
+        if (nameInput.trim().length >= 2) {
+          await updateProfile(cred.user, { displayName: nameInput.trim() });
+        }
+        await sendEmailVerification(cred.user);
+        setAuthNotice(t.admin.verificationSent);
       } else {
-        setAuthError(err instanceof Error ? err.message : 'Sign-in failed');
+        await signInWithEmailAndPassword(auth, cleanEmail, passwordInput);
       }
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setAuthError('');
+    setAuthNotice('');
+    const cleanEmail = emailInput.trim();
+    if (!cleanEmail) {
+      setAuthError('Digite seu e-mail acima para receber o link de redefinição de senha.');
+      return;
+    }
+    setSigningIn(true);
+    try {
+      await sendPasswordResetEmail(auth, cleanEmail);
+      setAuthNotice(t.admin.resetSent);
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    if (!auth.currentUser) return;
+    setAuthError('');
+    setAuthNotice('');
+    setSigningIn(true);
+    try {
+      await auth.currentUser.reload();
+      await auth.currentUser.getIdToken(true);
+      await verifyCurrentSession(auth.currentUser);
+    } catch (err) {
+      setAuthError(mapFirebaseAuthError(err));
     } finally {
       setSigningIn(false);
     }
@@ -174,6 +320,9 @@ export function AdminPage() {
   const handleSignOut = async () => {
     await signOut(auth);
     setIsAuthorized(false);
+    setIsBootstrapped(false);
+    setAuthError('');
+    setAuthNotice('');
   };
 
   // Confirma recebimento de Pix estático e publica registro anonimizado na Transparência
@@ -182,7 +331,7 @@ export function AdminPage() {
     setActionError('');
     try {
       await confirmDonationAdmin(donation);
-      await loadDashboardData();
+      await loadDashboardData(isBootstrapped);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to confirm Pix.');
     } finally {
@@ -208,7 +357,7 @@ export function AdminPage() {
         user.uid,
       );
       setEditingProject(null);
-      await loadDashboardData();
+      await loadDashboardData(isBootstrapped);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Error saving project');
     }
@@ -234,7 +383,7 @@ export function AdminPage() {
           );
         }
       }
-      await loadDashboardData();
+      await loadDashboardData(isBootstrapped);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Failed to import initial projects');
     }
@@ -256,7 +405,7 @@ export function AdminPage() {
         user.uid,
       );
       setEditingPub(null);
-      await loadDashboardData();
+      await loadDashboardData(isBootstrapped);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : 'Error saving publication');
     }
@@ -277,7 +426,7 @@ export function AdminPage() {
     return (
       <div className="min-h-[70vh] caine-puzzle-backdrop flex items-center justify-center p-6 bg-[#fafafa] dark:bg-[#070b14]">
         <div className="max-w-md w-full rounded-3xl border border-stone-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-md">
-          <div className="caine-puzzle-ribbon" aria-hidden="true" />
+          <div className="caine-puzzle-ribbon h-2 w-full" aria-hidden="true" />
           <div className="p-8 space-y-5">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-blue-700 dark:text-blue-400">
@@ -297,27 +446,207 @@ export function AdminPage() {
                 className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 p-3.5 text-xs text-rose-900 dark:text-rose-200 leading-relaxed break-words space-y-2"
               >
                 <p>{authError}</p>
-                {authError.includes('Domínio') && (
+                {(authError.includes('Domínio') || authError.includes('e-mail e senha')) && (
                   <a
-                    href={`https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`}
+                    href={`https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-block font-semibold underline text-blue-700 dark:text-blue-300"
                   >
-                    Abrir Authorized domains do projeto {firebaseConfig.projectId}
+                    Abrir Authentication no projeto {firebaseConfig.projectId}
                   </a>
                 )}
               </div>
             )}
 
+            {authNotice && (
+              <div
+                role="status"
+                className="rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-3.5 text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed"
+              >
+                {authNotice}
+              </div>
+            )}
+
+            <form onSubmit={handleEmailPasswordSubmit} className="space-y-3.5">
+              {authMode === 'signup' && (
+                <div>
+                  <label
+                    htmlFor="admin-auth-name"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                  >
+                    {t.admin.nameField}
+                  </label>
+                  <input
+                    id="admin-auth-name"
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    autoComplete="name"
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                    className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="admin-auth-email"
+                  className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1"
+                >
+                  {t.admin.emailField}
+                </label>
+                <input
+                  id="admin-auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label
+                    htmlFor="admin-auth-password"
+                    className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                    {t.admin.passwordField}
+                  </label>
+                  {authMode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      className="text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline"
+                    >
+                      {t.admin.forgotPassword}
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="admin-auth-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full min-h-[42px] px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={signingIn}
+                aria-busy={signingIn}
+                className="w-full min-h-[46px] px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
+              >
+                {signingIn && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                <span>
+                  {signingIn
+                    ? t.admin.loggingIn
+                    : authMode === 'signup'
+                      ? t.admin.signupButton
+                      : t.admin.emailLoginButton}
+                </span>
+              </button>
+            </form>
+
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode((prev) => (prev === 'login' ? 'signup' : 'login'));
+                  setAuthError('');
+                  setAuthNotice('');
+                }}
+                className="text-xs font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+              >
+                {authMode === 'login' ? t.admin.switchToSignup : t.admin.switchToLogin}
+              </button>
+            </div>
+
+            <div className="relative flex items-center py-1" aria-hidden="true">
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+              <span className="px-3 text-xs text-slate-500 dark:text-slate-400">
+                {t.admin.orDivider}
+              </span>
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+            </div>
+
             <button
               type="button"
               onClick={handleGoogleSignIn}
+              disabled={signingIn}
               aria-busy={signingIn}
-              className="w-full min-h-[46px] px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
+              className="w-full min-h-[46px] px-5 py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2"
             >
-              {signingIn && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-              <span>{signingIn ? t.admin.loggingIn : t.admin.loginButton}</span>
+              <span>{t.admin.loginButton}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user.emailVerified) {
+    return (
+      <div className="min-h-[70vh] flex items-center justify-center p-6 bg-[#fafafa] dark:bg-[#070b14]">
+        <div className="max-w-md w-full rounded-3xl border border-amber-200 dark:border-amber-900 bg-white dark:bg-slate-900 p-8 space-y-4">
+          <div className="flex items-center gap-2.5 text-amber-700 dark:text-amber-400">
+            <MailCheck className="w-6 h-6" aria-hidden="true" />
+            <h1 className="font-display text-xl font-semibold">{t.admin.verifyEmailTitle}</h1>
+          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+            {t.admin.verifyEmailBody}
+          </p>
+          <p className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">{user.email}</p>
+          {authNotice && (
+            <p role="status" className="text-xs text-emerald-700 dark:text-emerald-400">
+              {authNotice}
+            </p>
+          )}
+          {authError && (
+            <p role="alert" className="text-xs text-rose-700 dark:text-rose-400">
+              {authError}
+            </p>
+          )}
+          <div className="space-y-2.5 pt-1">
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={handleRefreshVerification}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold"
+            >
+              {t.admin.refreshSession}
+            </button>
+            <button
+              type="button"
+              disabled={signingIn}
+              onClick={async () => {
+                setAuthError('');
+                setAuthNotice('');
+                try {
+                  await sendEmailVerification(user);
+                  setAuthNotice(t.admin.verificationSent);
+                } catch (err) {
+                  setAuthError(mapFirebaseAuthError(err));
+                }
+              }}
+              className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              {t.admin.resendVerification}
+            </button>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="w-full min-h-[42px] px-4 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400"
+            >
+              {t.admin.signOut}
             </button>
           </div>
         </div>
@@ -344,9 +673,10 @@ export function AdminPage() {
               {authError}
             </div>
           )}
-          <p className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
-            {user.email}
-          </p>
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3 text-xs font-mono-tabular text-slate-600 dark:text-slate-300 space-y-1">
+            <p>{user.email}</p>
+            <p className="text-[11px] text-slate-500">UID: {user.uid}</p>
+          </div>
           <button
             type="button"
             onClick={handleSignOut}
@@ -365,6 +695,7 @@ export function AdminPage() {
     { id: 'donations', label: t.admin.tabs.donations, icon: QrCode },
     { id: 'projects', label: t.admin.tabs.projects, icon: FolderKanban },
     { id: 'publications', label: t.admin.tabs.publications, icon: FileText },
+    ...(isBootstrapped ? [{ id: 'team' as AdminTab, label: t.admin.tabs.team, icon: Users }] : []),
     { id: 'settings', label: t.admin.tabs.settings, icon: Settings },
   ];
 
@@ -1096,6 +1427,112 @@ export function AdminPage() {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {activeTab === 'team' && isBootstrapped && (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-6">
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
+                  {t.admin.team.title}
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
+                  {t.admin.team.subtitle}
+                </p>
+              </div>
+
+              {teamUsers.length === 0 && teamAdmins.length === 0 ? (
+                <p className="text-sm text-slate-500 dark:text-slate-400">{t.admin.team.empty}</p>
+              ) : (
+                <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {teamUsers.map((member) => {
+                    const adminEntry = teamAdmins.find((a) => a.uid === member.id);
+                    const isMemberAdmin = Boolean(adminEntry?.active);
+                    return (
+                      <div
+                        key={member.id}
+                        className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                            {member.name}
+                          </p>
+                          <p className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+                            {member.email} ·{' '}
+                            {isMemberAdmin ? t.admin.team.activeAdmin : t.admin.team.memberRole}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await setAdminMemberStatusAdmin({
+                              uid: member.id,
+                              email: member.email,
+                              active: !isMemberAdmin,
+                            });
+                            await loadDashboardData(true);
+                          }}
+                          className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
+                            isMemberAdmin
+                              ? 'border border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                              : 'bg-blue-700 hover:bg-blue-800 text-white'
+                          }`}
+                        >
+                          {isMemberAdmin ? t.admin.team.revokeAdmin : t.admin.team.grantAdmin}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setActionError('');
+                  try {
+                    await setAdminMemberStatusAdmin({
+                      uid: manualAdminUid.trim(),
+                      email: manualAdminEmail.trim(),
+                      active: true,
+                    });
+                    setManualAdminUid('');
+                    setManualAdminEmail('');
+                    await loadDashboardData(true);
+                  } catch (err) {
+                    setActionError(err instanceof Error ? err.message : 'Failed to authorize member');
+                  }
+                }}
+                className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 p-4 space-y-3"
+              >
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                  {t.admin.team.addTitle}
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    placeholder={t.admin.team.uidField}
+                    value={manualAdminUid}
+                    onChange={(e) => setManualAdminUid(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-mono-tabular"
+                  />
+                  <input
+                    type="email"
+                    required
+                    placeholder={t.admin.team.emailField}
+                    value={manualAdminEmail}
+                    onChange={(e) => setManualAdminEmail(e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold"
+                >
+                  {t.admin.team.addButton}
+                </button>
+              </form>
             </div>
           )}
 

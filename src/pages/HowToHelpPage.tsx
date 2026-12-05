@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ExternalLink } from 'lucide-react';
 import { useRef } from 'react';
 import { PixDonationCard } from '../components/PixDonationCard';
 import {
@@ -89,17 +89,29 @@ export function HowToHelpPage({ onNavigate }: HowToHelpPageProps) {
                         {way.description}
                       </p>
                       <div className="pt-1">
-                        <a
-                          href={way.targetHash}
-                          onClick={(e) => {
-                            e.preventDefault();
-                            onNavigate(way.targetHash);
-                          }}
-                          className={`inline-flex items-center gap-2 text-sm font-semibold ${palette.accentText} underline underline-offset-4`}
-                        >
-                          <span>{way.actionLabel}</span>
-                          <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                        </a>
+                        {way.externalUrl ? (
+                          <a
+                            href={way.externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`inline-flex items-center gap-2 text-sm font-semibold ${palette.accentText} underline underline-offset-4`}
+                          >
+                            <span>{way.actionLabel}</span>
+                            <ExternalLink className="w-4 h-4" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <a
+                            href={way.targetHash}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              onNavigate(way.targetHash);
+                            }}
+                            className={`inline-flex items-center gap-2 text-sm font-semibold ${palette.accentText} underline underline-offset-4`}
+                          >
+                            <span>{way.actionLabel}</span>
+                            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                          </a>
+                        )}
                       </div>
                     </div>
                   </article>

@@ -12,7 +12,6 @@ export const OFFICIAL_CHANNELS = {
   instagram: 'https://www.instagram.com/ongcaine/',
   facebook: 'https://www.facebook.com/ongcaineoficial',
   linktree: 'https://linktr.ee/ONGCAINE',
-  reference: 'https://ongcaine.vercel.app/',
 };
 
 /**
@@ -136,15 +135,6 @@ export function Footer({ onNavigate }: FooterProps) {
             <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
               {t.footer.privacyText}
             </p>
-            <a
-              href={OFFICIAL_CHANNELS.reference}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-blue-700 dark:text-blue-400 hover:underline pt-1"
-            >
-              <span>{t.footer.referenceLinkLabel}</span>
-              <ExternalLink className="w-3 h-3" aria-hidden="true" />
-            </a>
           </div>
         </div>
 

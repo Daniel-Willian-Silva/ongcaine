@@ -100,4 +100,17 @@ describe('ONG CAINE accessibility, theme, i18n, and navigation', () => {
       screen.getByText(/É obrigatório aceitar a política de privacidade \(LGPD\)/i),
     ).toBeInTheDocument();
   });
+
+  it('shows R$ 5,00 Pix minimum, QR/payment key options, and directs food donations to Instagram', () => {
+    window.location.hash = '#/como-ajudar';
+    render(<App />);
+
+    expect(screen.getByText(/Doação mínima via Pix: R\$ 5,00/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^QR Code Pix$/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Chave de pagamento$/i })).toBeInTheDocument();
+
+    const foodLink = screen.getByRole('link', { name: /Combinar pelo Instagram \(@ongcaine\)/i });
+    expect(foodLink).toHaveAttribute('href', 'https://www.instagram.com/ongcaine/');
+    expect(foodLink).toHaveAttribute('target', '_blank');
+  });
 });

@@ -10,18 +10,18 @@ export interface OrgInfoResponse {
     facebook: string;
     linktree: string;
   };
-  referenceUrl: string;
   pixConfigured: boolean;
-  paymentProvider: 'stripe' | 'static_pix' | 'unconfigured';
+  paymentProvider: 'asaas' | 'stripe' | 'static_pix' | 'unconfigured';
 }
 
 export interface PixChargeResponse {
   donationId: string;
   transactionId: string;
-  paymentMethod: 'stripe_pix' | 'static_pix';
+  paymentMethod: 'asaas_pix' | 'stripe_pix' | 'static_pix';
   paymentStatus: 'pending' | 'succeeded' | 'failed' | 'expired';
   amountCents: number;
   brCode: string;
+  pixKey?: string;
   qrCodeDataUrl: string;
   expiresAt: string;
   cpfMasked: string;
@@ -109,7 +109,7 @@ export async function createPixChargeApi(payload: {
 export async function fetchPixStatusApi(donationId: string): Promise<{
   donationId: string;
   paymentStatus: 'pending' | 'succeeded' | 'failed' | 'expired';
-  paymentMethod: 'stripe_pix' | 'static_pix';
+  paymentMethod: 'asaas_pix' | 'stripe_pix' | 'static_pix';
   updatedAt: string;
 }> {
   const response = await fetch(`/api/v1/donations/${encodeURIComponent(donationId)}/status`);
@@ -117,7 +117,7 @@ export async function fetchPixStatusApi(donationId: string): Promise<{
   return (await response.json()) as {
     donationId: string;
     paymentStatus: 'pending' | 'succeeded' | 'failed' | 'expired';
-    paymentMethod: 'stripe_pix' | 'static_pix';
+    paymentMethod: 'asaas_pix' | 'stripe_pix' | 'static_pix';
     updatedAt: string;
   };
 }

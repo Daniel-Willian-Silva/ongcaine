@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import Stripe from 'stripe';
+import { createAsaasPixCharge, isAsaasConfigured } from './asaas.ts';
 
 // Formata campo no padrão TLV (Tag-Length-Value) exigido pelo Pix EMV
 function tlv(id: string, value: string): string {
@@ -85,24 +86,35 @@ export async function renderPixQrDataUrl(brCode: string): Promise<string> {
 export interface PixChargeResult {
   donationId: string;
   transactionId: string;
-  paymentMethod: 'stripe_pix' | 'static_pix';
+  paymentMethod: 'asaas_pix' | 'stripe_pix' | 'static_pix';
   paymentStatus: 'pending';
   amountCents: number;
   brCode: string;
+  pixKey?: string;
   qrCodeDataUrl: string;
   expiresAt: string;
 }
 
 export function getPixConfigStatus(): {
   pixConfigured: boolean;
-  paymentProvider: 'stripe' | 'static_pix' | 'unconfigured';
+  paymentProvider: 'asaas' | 'stripe' | 'static_pix' | 'unconfigured';
 } {
   const preferred = process.env.PAYMENT_PROVIDER?.trim().toLowerCase();
+  const hasAsaas = isAsaasConfigured();
   const hasStripe = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
   const hasStaticKey = Boolean(process.env.PIX_KEY?.trim());
 
+  if (preferred === 'asaas' && hasAsaas) {
+    return { pixConfigured: true, paymentProvider: 'asaas' };
+  }
   if (preferred === 'stripe' && hasStripe) {
     return { pixConfigured: true, paymentProvider: 'stripe' };
+  }
+  if (preferred === 'static_pix' && hasStaticKey) {
+    return { pixConfigured: true, paymentProvider: 'static_pix' };
+  }
+  if (hasAsaas) {
+    return { pixConfigured: true, paymentProvider: 'asaas' };
   }
   if (hasStaticKey) {
     return { pixConfigured: true, paymentProvider: 'static_pix' };
@@ -113,18 +125,41 @@ export function getPixConfigStatus(): {
   return { pixConfigured: false, paymentProvider: 'unconfigured' };
 }
 
-// Cria cobrança Pix priorizando Stripe Pix ou recorrendo à chave estática configurada
+// Cria cobrança Pix priorizando Asaas, depois Stripe Pix ou chave estática configurada
 export async function createPixCharge(params: {
   donationId: string;
   amountCents: number;
+  cpf?: string;
+  donorName?: string;
   cpfHash: string;
   idempotencyKey?: string;
 }): Promise<PixChargeResult> {
+  const hasAsaas = isAsaasConfigured();
   const stripeSecret = process.env.STRIPE_SECRET_KEY?.trim();
   const staticPixKey = process.env.PIX_KEY?.trim();
   const preferred = process.env.PAYMENT_PROVIDER?.trim().toLowerCase();
 
-  if (preferred !== 'static_pix' && stripeSecret) {
+  if (
+    hasAsaas &&
+    params.cpf &&
+    preferred !== 'stripe' &&
+    preferred !== 'static_pix'
+  ) {
+    try {
+      return await createAsaasPixCharge({
+        donationId: params.donationId,
+        amountCents: params.amountCents,
+        cpf: params.cpf,
+        donorName: params.donorName,
+      });
+    } catch (error) {
+      if (!staticPixKey && !(preferred !== 'asaas' && stripeSecret)) {
+        throw error;
+      }
+    }
+  }
+
+  if (preferred !== 'static_pix' && preferred !== 'asaas' && stripeSecret) {
     try {
       const stripe = new Stripe(stripeSecret);
       const intent = await stripe.paymentIntents.create(
@@ -194,6 +229,7 @@ export async function createPixCharge(params: {
     paymentStatus: 'pending',
     amountCents: params.amountCents,
     brCode,
+    pixKey: staticPixKey,
     qrCodeDataUrl,
     expiresAt: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
   };

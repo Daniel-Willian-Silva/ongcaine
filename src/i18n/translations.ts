@@ -128,21 +128,31 @@ export interface TranslationSchema {
       description: string;
       actionLabel: string;
       targetHash: string;
+      externalUrl?: string;
     }[];
   };
   pix: {
     title: string;
     subtitle: string;
     selectAmount: string;
+    minAmountHint: string;
     otherAmount: string;
     customPlaceholder: string;
+    modeLabel: string;
+    modeQr: string;
+    modeKey: string;
     cpfLabel: string;
     cpfHint: string;
     donorNameLabel: string;
     donorNamePlaceholder: string;
     submitButton: string;
+    submitKeyButton: string;
     generating: string;
     qrTitle: string;
+    keyTitle: string;
+    directKeyLabel: string;
+    copyKeyButton: string;
+    copiedKey: string;
     copyButton: string;
     copied: string;
     statusPendingStripe: string;
@@ -192,6 +202,9 @@ export interface TranslationSchema {
     channelsTitle: string;
     channelsSubtitle: string;
     noEmailNotice: string;
+    foodRedirectTitle: string;
+    foodRedirectBody: string;
+    foodRedirectCta: string;
   };
   admin: {
     title: string;
@@ -200,6 +213,21 @@ export interface TranslationSchema {
     loginDescription: string;
     loginButton: string;
     loggingIn: string;
+    orDivider: string;
+    emailField: string;
+    passwordField: string;
+    nameField: string;
+    emailLoginButton: string;
+    signupButton: string;
+    switchToSignup: string;
+    switchToLogin: string;
+    forgotPassword: string;
+    resetSent: string;
+    verifyEmailTitle: string;
+    verifyEmailBody: string;
+    resendVerification: string;
+    verificationSent: string;
+    refreshSession: string;
     unauthorizedTitle: string;
     unauthorizedBody: string;
     signOut: string;
@@ -209,7 +237,21 @@ export interface TranslationSchema {
       donations: string;
       projects: string;
       publications: string;
+      team: string;
       settings: string;
+    };
+    team: {
+      title: string;
+      subtitle: string;
+      empty: string;
+      grantAdmin: string;
+      revokeAdmin: string;
+      activeAdmin: string;
+      memberRole: string;
+      addTitle: string;
+      uidField: string;
+      emailField: string;
+      addButton: string;
     };
     overview: {
       confirmedTotal: string;
@@ -289,7 +331,6 @@ export interface TranslationSchema {
     privacyTitle: string;
     privacyText: string;
     copyright: string;
-    referenceLinkLabel: string;
   };
 }
 
@@ -561,9 +602,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
         {
           id: 'alimentos',
           title: 'Doação de alimentos',
-          description: 'Contribua com cestas básicas e alimentos para apoio às famílias acompanhadas pela instituição.',
-          actionLabel: 'Combinar entrega',
+          description:
+            'Contribua com cestas básicas e alimentos para apoio às famílias acompanhadas pela instituição. O agendamento e os pontos de entrega são combinados diretamente pelo Instagram da ONG CAINE.',
+          actionLabel: 'Combinar pelo Instagram (@ongcaine)',
           targetHash: '#/contato?categoria=alimentos',
+          externalUrl: 'https://www.instagram.com/ongcaine/',
         },
         {
           id: 'voluntariado',
@@ -590,19 +633,28 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
     },
     pix: {
       title: 'Contribuir via Pix',
-      subtitle: 'Selecione um valor ou informe outra quantia em reais (BRL).',
+      subtitle: 'Valor mínimo de R$ 5,00. Gere o QR Code ou a chave de pagamento Pix.',
       selectAmount: 'Valor da doação',
+      minAmountHint: 'Doação mínima via Pix: R$ 5,00.',
       otherAmount: 'Outro valor',
-      customPlaceholder: 'Ex: 75,00',
+      customPlaceholder: 'Ex: 15,00 (mín. R$ 5,00)',
+      modeLabel: 'Como deseja pagar',
+      modeQr: 'QR Code Pix',
+      modeKey: 'Chave de pagamento',
       cpfLabel: 'CPF do doador (para validação antifraude)',
       cpfHint: 'Armazenado apenas com hash criptográfico e máscara parcial (LGPD). Nunca exibido publicamente.',
       donorNameLabel: 'Nome completo (opcional)',
       donorNamePlaceholder: 'Seu nome (não será publicado)',
       submitButton: 'Gerar QR Code Pix',
+      submitKeyButton: 'Gerar chave de pagamento Pix',
       generating: 'Gerando cobrança Pix...',
-      qrTitle: 'Escaneie ou copie o código Pix',
-      copyButton: 'Copiar código Pix',
-      copied: 'Código Pix copiado',
+      qrTitle: 'Escaneie o QR Code Pix',
+      keyTitle: 'Use a chave de pagamento Pix',
+      directKeyLabel: 'Chave Pix da instituição',
+      copyKeyButton: 'Copiar chave Pix',
+      copiedKey: 'Chave Pix copiada',
+      copyButton: 'Copiar Pix Copia e Cola',
+      copied: 'Chave de pagamento copiada',
       statusPendingStripe: 'Aguardando confirmação automática do pagamento Pix...',
       statusPendingStatic:
         'Pix gerado. Após o pagamento no aplicativo do seu banco, a equipe da ONG CAINE confirmará o recebimento no painel administrativo.',
@@ -611,9 +663,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       statusExpired: 'Esta cobrança Pix expirou. Você pode gerar uma nova abaixo.',
       unconfiguredTitle: 'Chave Pix / Provedor aguardando configuração',
       unconfiguredBody:
-        'Para emitir cobranças reais sem simular pagamentos, configure PIX_KEY (chave Pix oficial da ONG) ou STRIPE_SECRET_KEY nas variáveis do servidor.',
+        'Para emitir cobranças reais sem simular pagamentos, configure ASAAS_API_KEY, PIX_KEY ou STRIPE_SECRET_KEY nas variáveis do servidor.',
       errors: {
-        invalidAmount: 'Informe um valor válido entre R$ 1,00 e R$ 100.000,00.',
+        invalidAmount: 'Informe um valor válido entre R$ 5,00 e R$ 100.000,00.',
         invalidCpf: 'Informe um CPF válido com 11 dígitos.',
         generic: 'Não foi possível gerar a cobrança Pix no momento.',
       },
@@ -654,15 +706,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       channelsTitle: 'Canais oficiais verificados',
       channelsSubtitle: 'Utilize apenas os canais oficiais abaixo para falar com a instituição.',
       noEmailNotice: 'A organização não divulga e-mail público institucional; utilize o formulário ou o WhatsApp oficial.',
+      foodRedirectTitle: 'Doações de alimentos via Instagram oficial',
+      foodRedirectBody:
+        'Para doar cestas básicas e alimentos, fale diretamente com a ONG CAINE pelo nosso Instagram oficial (@ongcaine) para combinar entrega e horários.',
+      foodRedirectCta: 'Abrir Instagram da ONG CAINE (@ongcaine)',
     },
     admin: {
       title: 'Painel da Equipe',
       subtitle: 'Área restrita à administração autorizada da ONG CAINE',
       loginTitle: 'Acesso restrito com conta autorizada',
       loginDescription:
-        'A área administrativa é protegida por autenticação Google (Firebase Auth) com verificação no servidor e regras de segurança no Firestore.',
+        'Entre com seu e-mail e senha da equipe ou com sua conta Google autorizada (Firebase Auth).',
       loginButton: 'Entrar com Google',
       loggingIn: 'Autenticando...',
+      orDivider: 'ou entre com e-mail e senha',
+      emailField: 'E-mail institucional',
+      passwordField: 'Senha',
+      nameField: 'Nome completo',
+      emailLoginButton: 'Entrar com e-mail e senha',
+      signupButton: 'Criar conta da equipe',
+      switchToSignup: 'Não tem senha cadastrada? Criar conta',
+      switchToLogin: 'Já possui conta? Voltar para entrar',
+      forgotPassword: 'Esqueci minha senha',
+      resetSent: 'Enviamos um link de redefinição de senha para o seu e-mail.',
+      verifyEmailTitle: 'Confirme seu e-mail para liberar o acesso',
+      verifyEmailBody:
+        'Enviamos um link de verificação para a sua caixa de entrada. Clique no link e depois atualize a sessão abaixo.',
+      resendVerification: 'Reenviar e-mail de verificação',
+      verificationSent: 'E-mail de verificação reenviado. Verifique sua caixa de entrada e spam.',
+      refreshSession: 'Já verifiquei, atualizar acesso',
       unauthorizedTitle: 'Acesso não autorizado',
       unauthorizedBody:
         'Sua conta autenticada não possui permissão administrativa ativa no banco de dados da ONG CAINE.',
@@ -673,7 +745,22 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
         donations: 'Doações',
         projects: 'Projetos',
         publications: 'Publicações',
+        team: 'Equipe',
         settings: 'Configurações',
+      },
+      team: {
+        title: 'Equipe autorizada',
+        subtitle:
+          'Aprove ou revogue o acesso administrativo de contas criadas com e-mail e senha ou Google.',
+        empty: 'Nenhum membro adicional registrado ainda.',
+        grantAdmin: 'Autorizar como admin',
+        revokeAdmin: 'Revogar admin',
+        activeAdmin: 'Admin ativo',
+        memberRole: 'Aguardando aprovação',
+        addTitle: 'Autorizar membro manualmente (UID do Firebase Auth)',
+        uidField: 'UID do usuário',
+        emailField: 'E-mail do membro',
+        addButton: 'Autorizar membro',
       },
       overview: {
         confirmedTotal: 'Arrecadação confirmada',
@@ -755,7 +842,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       privacyText:
         'Tratamento mínimo de dados pessoais, consentimento explícito em formulários e transparência financeira sem exposição de doadores.',
       copyright: '© ONG CAINE · Fundada em 7 de junho de 2000.',
-      referenceLinkLabel: 'Referência pública (Vercel)',
     },
   },
   en: {
@@ -1024,9 +1110,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
         {
           id: 'alimentos',
           title: 'Food donations',
-          description: 'Donate staple foods to support families assisted by the organization.',
-          actionLabel: 'Coordinate drop-off',
+          description:
+            'Donate staple foods to support families assisted by the organization. Drop-offs are coordinated directly on ONG CAINE’s official Instagram.',
+          actionLabel: 'Coordinate via Instagram (@ongcaine)',
           targetHash: '#/contato?categoria=alimentos',
+          externalUrl: 'https://www.instagram.com/ongcaine/',
         },
         {
           id: 'voluntariado',
@@ -1053,19 +1141,28 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
     },
     pix: {
       title: 'Donate via Pix',
-      subtitle: 'Choose a preset amount or enter a custom amount in BRL.',
+      subtitle: 'Minimum amount: R$ 5.00. Generate a Pix QR Code or payment key.',
       selectAmount: 'Donation amount',
+      minAmountHint: 'Minimum Pix donation: R$ 5.00.',
       otherAmount: 'Other amount',
-      customPlaceholder: 'e.g. 75.00',
+      customPlaceholder: 'e.g. 15.00 (min. R$ 5.00)',
+      modeLabel: 'Preferred payment format',
+      modeQr: 'Pix QR Code',
+      modeKey: 'Payment key',
       cpfLabel: 'Donor CPF (anti-fraud validation)',
       cpfHint: 'Stored only with cryptographic hash and partial mask (LGPD). Never displayed publicly.',
       donorNameLabel: 'Full name (optional)',
       donorNamePlaceholder: 'Your name (never published)',
       submitButton: 'Generate Pix QR Code',
+      submitKeyButton: 'Generate Pix payment key',
       generating: 'Generating Pix charge...',
-      qrTitle: 'Scan or copy the Pix code',
-      copyButton: 'Copy Pix code',
-      copied: 'Pix code copied',
+      qrTitle: 'Scan the Pix QR Code',
+      keyTitle: 'Use the Pix payment key',
+      directKeyLabel: 'Institution Pix key',
+      copyKeyButton: 'Copy Pix key',
+      copiedKey: 'Pix key copied',
+      copyButton: 'Copy Pix Copia e Cola',
+      copied: 'Payment key copied',
       statusPendingStripe: 'Waiting for automatic Pix payment confirmation...',
       statusPendingStatic:
         'Pix generated. After paying in your bank app, ONG CAINE’s team will confirm receipt in the admin panel.',
@@ -1074,9 +1171,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       statusExpired: 'This Pix charge has expired. You can generate a new one below.',
       unconfiguredTitle: 'Pix key / provider awaiting configuration',
       unconfiguredBody:
-        'To issue real charges without simulating payments, configure PIX_KEY or STRIPE_SECRET_KEY in server environment secrets.',
+        'To issue real charges without simulating payments, configure ASAAS_API_KEY, PIX_KEY or STRIPE_SECRET_KEY in server environment secrets.',
       errors: {
-        invalidAmount: 'Enter a valid amount between R$ 1.00 and R$ 100,000.00.',
+        invalidAmount: 'Enter a valid amount between R$ 5.00 and R$ 100,000.00.',
         invalidCpf: 'Enter a valid 11-digit CPF.',
         generic: 'Unable to generate Pix charge right now.',
       },
@@ -1117,15 +1214,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       channelsTitle: 'Verified official channels',
       channelsSubtitle: 'Use only the official channels below to communicate with ONG CAINE.',
       noEmailNotice: 'The organization does not publish a public email address; use this form or official WhatsApp.',
+      foodRedirectTitle: 'Food donations via official Instagram',
+      foodRedirectBody:
+        'To donate staple foods, please message ONG CAINE directly on our official Instagram (@ongcaine) to coordinate drop-off.',
+      foodRedirectCta: 'Open ONG CAINE Instagram (@ongcaine)',
     },
     admin: {
       title: 'Team Admin Panel',
       subtitle: 'Restricted area for authorized ONG CAINE staff',
       loginTitle: 'Authorized team sign-in',
       loginDescription:
-        'Protected by Google Sign-In (Firebase Auth) with server token verification and Firestore security rules.',
+        'Sign in with your team email and password or authorized Google account (Firebase Auth).',
       loginButton: 'Sign in with Google',
       loggingIn: 'Signing in...',
+      orDivider: 'or sign in with email & password',
+      emailField: 'Team email',
+      passwordField: 'Password',
+      nameField: 'Full name',
+      emailLoginButton: 'Sign in with email & password',
+      signupButton: 'Create team account',
+      switchToSignup: 'Need an account? Create one',
+      switchToLogin: 'Already have an account? Sign in',
+      forgotPassword: 'Forgot password',
+      resetSent: 'A password reset link has been sent to your email.',
+      verifyEmailTitle: 'Verify your email to continue',
+      verifyEmailBody:
+        'Please open the verification link sent to your inbox, then click refresh access below.',
+      resendVerification: 'Resend verification email',
+      verificationSent: 'Verification email sent. Check your inbox and spam folder.',
+      refreshSession: 'I verified, refresh access',
       unauthorizedTitle: 'Access denied',
       unauthorizedBody: 'Your signed-in account does not have active administrator permissions for ONG CAINE.',
       signOut: 'Sign out',
@@ -1135,7 +1252,22 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
         donations: 'Donations',
         projects: 'Projects',
         publications: 'Publications',
+        team: 'Team',
         settings: 'Settings',
+      },
+      team: {
+        title: 'Authorized team',
+        subtitle:
+          'Grant or revoke administrator permissions for accounts created with email/password or Google.',
+        empty: 'No additional members registered yet.',
+        grantAdmin: 'Grant admin',
+        revokeAdmin: 'Revoke admin',
+        activeAdmin: 'Active admin',
+        memberRole: 'Pending approval',
+        addTitle: 'Authorize member manually (Firebase Auth UID)',
+        uidField: 'User UID',
+        emailField: 'Member email',
+        addButton: 'Authorize member',
       },
       overview: {
         confirmedTotal: 'Confirmed total',
@@ -1217,7 +1349,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       privacyText:
         'Minimal data collection, explicit form consent, and financial transparency with zero donor PII exposure.',
       copyright: '© ONG CAINE · Founded June 7, 2000.',
-      referenceLinkLabel: 'Public reference (Vercel)',
     },
   },
   es: {
@@ -1486,9 +1617,11 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
         {
           id: 'alimentos',
           title: 'Donación de alimentos',
-          description: 'Colabora con alimentos para apoyar a las familias acompañadas por la institución.',
-          actionLabel: 'Coordinar entrega',
+          description:
+            'Colabora con alimentos para apoyar a las familias acompañadas por la institución. La entrega se coordina directamente por el Instagram oficial de ONG CAINE.',
+          actionLabel: 'Coordinar por Instagram (@ongcaine)',
           targetHash: '#/contato?categoria=alimentos',
+          externalUrl: 'https://www.instagram.com/ongcaine/',
         },
         {
           id: 'voluntariado',
@@ -1515,19 +1648,28 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
     },
     pix: {
       title: 'Contribuir vía Pix',
-      subtitle: 'Elige un monto o ingresa otra cantidad en reales (BRL).',
+      subtitle: 'Monto mínimo de R$ 5,00. Genera el código QR o la clave de pago Pix.',
       selectAmount: 'Monto de la donación',
+      minAmountHint: 'Donación mínima vía Pix: R$ 5,00.',
       otherAmount: 'Otro monto',
-      customPlaceholder: 'Ej: 75.00',
+      customPlaceholder: 'Ej: 15,00 (mín. R$ 5,00)',
+      modeLabel: 'Cómo deseas pagar',
+      modeQr: 'Código QR Pix',
+      modeKey: 'Clave de pago',
       cpfLabel: 'CPF del donante (validación antifraude)',
       cpfHint: 'Almacenado solo con hash criptográfico y máscara parcial (LGPD). Nunca se publica.',
       donorNameLabel: 'Nombre completo (opcional)',
       donorNamePlaceholder: 'Tu nombre (no será publicado)',
       submitButton: 'Generar QR Pix',
+      submitKeyButton: 'Generar clave de pago Pix',
       generating: 'Generando cobro Pix...',
-      qrTitle: 'Escanea o copia el código Pix',
-      copyButton: 'Copiar código Pix',
-      copied: 'Código Pix copiado',
+      qrTitle: 'Escanea el código QR Pix',
+      keyTitle: 'Usa la clave de pago Pix',
+      directKeyLabel: 'Clave Pix de la institución',
+      copyKeyButton: 'Copiar clave Pix',
+      copiedKey: 'Clave Pix copiada',
+      copyButton: 'Copiar Pix Copia e Cola',
+      copied: 'Clave de pago copiada',
       statusPendingStripe: 'Esperando confirmación automática del pago Pix...',
       statusPendingStatic:
         'Pix generado. Tras pagar en tu banco, el equipo de la ONG CAINE confirmará el ingreso en el panel administrativo.',
@@ -1536,9 +1678,9 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       statusExpired: 'Este cobro Pix expiró. Puedes generar uno nuevo abajo.',
       unconfiguredTitle: 'Clave Pix / Proveedor pendiente de configuración',
       unconfiguredBody:
-        'Para emitir cobros reales sin simular pagos, configura PIX_KEY o STRIPE_SECRET_KEY en las variables del servidor.',
+        'Para emitir cobros reales sin simular pagos, configura ASAAS_API_KEY, PIX_KEY o STRIPE_SECRET_KEY en las variables del servidor.',
       errors: {
-        invalidAmount: 'Ingresa un monto válido entre R$ 1,00 y R$ 100.000,00.',
+        invalidAmount: 'Ingresa un monto válido entre R$ 5,00 y R$ 100.000,00.',
         invalidCpf: 'Ingresa un CPF válido de 11 dígitos.',
         generic: 'No fue posible generar el cobro Pix en este momento.',
       },
@@ -1579,15 +1721,35 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       channelsTitle: 'Canales oficiales verificados',
       channelsSubtitle: 'Utiliza únicamente los canales oficiales a continuación.',
       noEmailNotice: 'La organización no difunde correo institucional público; usa este formulario o el WhatsApp oficial.',
+      foodRedirectTitle: 'Donación de alimentos por Instagram oficial',
+      foodRedirectBody:
+        'Para donar alimentos o cestas básicas, escríbenos directamente en el Instagram oficial de la ONG CAINE (@ongcaine) para coordinar la entrega.',
+      foodRedirectCta: 'Abrir Instagram de ONG CAINE (@ongcaine)',
     },
     admin: {
       title: 'Panel del Equipo',
       subtitle: 'Área restringida para administración autorizada de la ONG CAINE',
       loginTitle: 'Acceso restringido con cuenta autorizada',
       loginDescription:
-        'Protegido mediante inicio de sesión de Google (Firebase Auth) con verificación en servidor y reglas en Firestore.',
+        'Inicia sesión con tu correo y contraseña del equipo o con tu cuenta autorizada de Google (Firebase Auth).',
       loginButton: 'Iniciar sesión con Google',
       loggingIn: 'Autenticando...',
+      orDivider: 'o entra con correo y contraseña',
+      emailField: 'Correo institucional',
+      passwordField: 'Contraseña',
+      nameField: 'Nombre completo',
+      emailLoginButton: 'Entrar con correo y contraseña',
+      signupButton: 'Crear cuenta del equipo',
+      switchToSignup: '¿No tienes contraseña? Crear cuenta',
+      switchToLogin: '¿Ya tienes cuenta? Volver a iniciar sesión',
+      forgotPassword: 'Olvidé mi contraseña',
+      resetSent: 'Enviamos un enlace para restablecer la contraseña a tu correo.',
+      verifyEmailTitle: 'Verifica tu correo para continuar',
+      verifyEmailBody:
+        'Enviamos un enlace de verificación a tu correo. Haz clic en él y luego actualiza tu acceso abajo.',
+      resendVerification: 'Reenviar correo de verificación',
+      verificationSent: 'Correo de verificación reenviado.',
+      refreshSession: 'Ya verifiqué, actualizar acceso',
       unauthorizedTitle: 'Acceso denegado',
       unauthorizedBody: 'Tu cuenta no cuenta con permisos administrativos activos en la ONG CAINE.',
       signOut: 'Salir',
@@ -1597,7 +1759,22 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
         donations: 'Donaciones',
         projects: 'Proyectos',
         publications: 'Publicaciones',
+        team: 'Equipo',
         settings: 'Configuración',
+      },
+      team: {
+        title: 'Equipo autorizado',
+        subtitle:
+          'Otorga o revoca permisos administrativos para cuentas creadas con correo y contraseña o Google.',
+        empty: 'No hay miembros adicionales registrados todavía.',
+        grantAdmin: 'Autorizar como admin',
+        revokeAdmin: 'Revocar admin',
+        activeAdmin: 'Admin activo',
+        memberRole: 'Pendiente de aprobación',
+        addTitle: 'Autorizar miembro manualmente (UID de Firebase Auth)',
+        uidField: 'UID del usuario',
+        emailField: 'Correo del miembro',
+        addButton: 'Autorizar miembro',
       },
       overview: {
         confirmedTotal: 'Total confirmado',
@@ -1679,7 +1856,6 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationSchema> = {
       privacyText:
         'Recopilación mínima de datos, consentimiento explícito y transparencia financiera sin exposición de donantes.',
       copyright: '© ONG CAINE · Fundada el 7 de junio de 2000.',
-      referenceLinkLabel: 'Referencia pública (Vercel)',
     },
   },
 };
